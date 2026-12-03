@@ -1,8 +1,8 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Connecting…</title><link rel="stylesheet" href="style.css"></head><body>
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Connecting…</title><link rel="stylesheet" href="style.css?v=3"></head><body>
 <h1>Bob's Choice Publisher</h1>
 <p id="msg">Finishing sign-in…</p>
 <p class="muted">The one-time code is sent only to the account owner's own computer to finish connecting. Nothing is stored on this website.</p>
-<script src="config.js"></script>
+<script src="config.js?v=3"></script>
 <script>
 const q=new URLSearchParams(location.search),c=q.get('code'),e=q.get('error'),m=document.getElementById('msg');
 if(e){m.textContent='Sign-in was cancelled: '+e;}
