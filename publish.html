@@ -1,0 +1,109 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Post to TikTok</title><link rel="stylesheet" href="style.css"></head><body>
+<nav><a href="index.html">Home</a><a href="privacy.html">Privacy Policy</a><a href="terms.html">Terms of Service</a></nav>
+<h1>Post to TikTok</h1>
+<p class="note">Bob's Choice Publisher · the account owner reviews each finished episode and posts it here.</p>
+
+<div id="offline" class="card err" hidden>The publisher helper is not running on this computer. Start it and reload the page.</div>
+<div id="connect" class="card" hidden><p>Your TikTok account is not connected yet.</p><a class="btn" id="connectBtn" href="#">Continue with TikTok</a></div>
+
+<div id="app" hidden>
+  <div class="card">
+    <div class="note">Posting to TikTok account</div>
+    <div class="acct"><img id="avatar" alt=""><div><b id="nick"></b><div class="note" id="user"></div></div></div>
+  </div>
+
+  <div class="card">
+    <label for="video">Video</label>
+    <select id="video"></select>
+    <p><video id="preview" controls playsinline></video></p>
+    <p class="note" id="dur"></p>
+
+    <label for="caption">Title</label>
+    <textarea id="caption" rows="3" maxlength="2200" placeholder="Write a title for your post"></textarea>
+
+    <label for="privacy">Who can view this video</label>
+    <select id="privacy"><option value="" selected disabled>Select privacy</option></select>
+
+    <label>Allow users to</label>
+    <div class="chk">
+      <label><input type="checkbox" id="c_comment"> Comment</label>
+      <label><input type="checkbox" id="c_duet"> Duet</label>
+      <label><input type="checkbox" id="c_stitch"> Stitch</label>
+    </div>
+
+    <label class="chk"><span><input type="checkbox" id="aigc" checked> Label as AI-generated content</span></label>
+
+    <div class="card">
+      <div class="switch"><div><b>Disclose video content</b><div class="note">Turn on to disclose that this video promotes goods or services in exchange for something of value. Your video could promote yourself, a third party, or both.</div></div>
+        <input type="checkbox" id="disclose" aria-label="Disclose video content"></div>
+      <div id="discloseBox" hidden>
+        <label><input type="checkbox" id="b_own"> Your brand <span class="note">— you are promoting yourself or your own business.</span></label>
+        <label><input type="checkbox" id="b_paid"> Branded content <span class="note">— you are promoting another brand or a third party.</span></label>
+        <p class="note" id="labelNote"></p>
+      </div>
+    </div>
+
+    <p class="note" id="declare"></p>
+    <p><button class="btn" id="postBtn" disabled>Post</button> <button class="btn secondary" id="draftBtn" disabled>Send to TikTok drafts</button></p>
+    <p id="result"></p>
+  </div>
+</div>
+
+<script src="config.js"></script>
+<script>
+const $=id=>document.getElementById(id), H=BCP.helper;
+const LABELS={PUBLIC_TO_EVERYONE:'Everyone',MUTUAL_FOLLOW_FRIENDS:'Friends',FOLLOWER_OF_CREATOR:'Followers',SELF_ONLY:'Only me'};
+const MUC='<a href="https://www.tiktok.com/legal/page/global/music-usage-confirmation/en" target="_blank">Music Usage Confirmation</a>';
+const BCPOL='<a href="https://www.tiktok.com/legal/page/global/bc-policy/en" target="_blank">Branded Content Policy</a>';
+let creator=null, duration=0;
+$('connectBtn').href=BCP.authUrl();
+const get=p=>fetch(H+p).then(r=>r.json());
+
+function update(){
+  const d=$('disclose').checked, own=$('b_own').checked, paid=$('b_paid').checked;
+  $('discloseBox').hidden=!d;
+  // Branded content cannot be private
+  const self=[...$('privacy').options].find(o=>o.value==='SELF_ONLY');
+  if(self){ self.disabled = d && paid; self.title = (d&&paid) ? 'Branded content visibility cannot be set to private.' : ''; if(self.disabled && $('privacy').value==='SELF_ONLY') $('privacy').value=''; }
+  $('labelNote').textContent = !d ? '' : (paid ? "Your photo/video will be labeled as 'Paid partnership'" : own ? "Your photo/video will be labeled as 'Promotional content'" : '');
+  $('declare').innerHTML = 'By posting, you agree to TikTok\'s ' + ((d&&paid) ? BCPOL+' and '+MUC+'.' : MUC);
+  const tooLong = creator && duration > creator.max_video_post_duration_sec;
+  const needBrand = d && !own && !paid;
+  $('postBtn').disabled = !$('video').value || !$('privacy').value || needBrand || tooLong;
+  $('postBtn').title = needBrand ? 'You need to indicate if your content promotes yourself, a third party, or both.' : '';
+  $('draftBtn').disabled = !$('video').value || tooLong;
+  $('dur').textContent = duration ? `Length ${duration.toFixed(1)} s` + (tooLong ? ` — longer than the ${creator.max_video_post_duration_sec} s allowed for this account` : '') : '';
+  $('dur').className = tooLong ? 'err' : 'note';
+}
+['privacy','disclose','b_own','b_paid','caption'].forEach(i=>$(i).addEventListener('input',update));
+$('video').addEventListener('change',()=>{ $('preview').src=H+'/video?name='+encodeURIComponent($('video').value); duration=0; update(); });
+$('preview').addEventListener('loadedmetadata',()=>{ duration=$('preview').duration; update(); });
+
+async function send(draft){
+  $('postBtn').disabled=$('draftBtn').disabled=true; $('result').className='note'; $('result').textContent='Uploading to TikTok…';
+  const body={name:$('video').value, caption:$('caption').value, privacy:$('privacy').value, draft,
+    allow_comment:$('c_comment').checked, allow_duet:$('c_duet').checked, allow_stitch:$('c_stitch').checked,
+    aigc:$('aigc').checked, brand_organic:$('disclose').checked&&$('b_own').checked, branded:$('disclose').checked&&$('b_paid').checked};
+  const r=await fetch(H+'/post',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}).then(r=>r.json());
+  if(r.error){ $('result').className='err'; $('result').textContent='Error: '+r.error; update(); return; }
+  $('result').className='ok';
+  $('result').textContent = draft ? 'Sent to your TikTok inbox. Open the TikTok app to finish posting.' : 'Your post was sent to TikTok. It may take a few minutes for it to process and appear on your profile.';
+  for(let i=0;i<60;i++){ await new Promise(s=>setTimeout(s,4000)); const s=await get('/status?id='+encodeURIComponent(r.publish_id)); if(s.error) break;
+    $('result').textContent += ''; const st=s.status; $('result').dataset.status=st;
+    document.getElementById('result').innerHTML = (draft?'Sent to your TikTok inbox. Open the TikTok app to finish posting.':'Your post was sent to TikTok. It may take a few minutes for it to process and appear on your profile.')+'<br><span class="note">Status: '+st+'</span>';
+    if(['PUBLISH_COMPLETE','SEND_TO_USER_INBOX','FAILED'].includes(st)) break; }
+}
+$('postBtn').onclick=()=>send(false); $('draftBtn').onclick=()=>send(true);
+
+(async()=>{
+  let ping; try{ ping=await get('/ping'); }catch(e){ $('offline').hidden=false; return; }
+  if(!ping.connected){ $('connect').hidden=false; return; }
+  creator=await get('/creator'); if(creator.error){ $('connect').hidden=false; return; }
+  $('avatar').src=creator.creator_avatar_url; $('nick').textContent=creator.creator_nickname; $('user').textContent='@'+creator.creator_username;
+  for(const o of creator.privacy_level_options){ const e=document.createElement('option'); e.value=o; e.textContent=LABELS[o]||o; $('privacy').appendChild(e); }
+  $('c_comment').disabled=creator.comment_disabled; $('c_duet').disabled=creator.duet_disabled; $('c_stitch').disabled=creator.stitch_disabled;
+  const v=await get('/videos'); for(const x of v.videos||[]){ const e=document.createElement('option'); e.value=x.name; e.textContent=x.name.replace('_upload.mp4',''); $('video').appendChild(e); }
+  $('app').hidden=false; $('video').dispatchEvent(new Event('change')); update();
+})();
+</script>
+</body></html>
