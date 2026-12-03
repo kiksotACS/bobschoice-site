@@ -1,0 +1,9 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Connected</title><link rel="stylesheet" href="style.css"></head><body>
+<h1>Bob's Choice Publisher</h1>
+<p id="msg">Finishing sign-in…</p>
+<p class="muted">This page only shows the one-time sign-in code so the account owner can finish connecting the app. Nothing is stored here.</p>
+<script>
+const q=new URLSearchParams(location.search),c=q.get('code'),e=q.get('error');
+document.getElementById('msg').textContent = e ? ('Sign-in was cancelled: '+e) : (c ? 'Connected. One-time code: '+c : 'No code received.');
+</script>
+</body></html>
